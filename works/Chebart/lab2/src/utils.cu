@@ -208,13 +208,6 @@ void CheckCuda(cudaError_t status, const char* operation) {
   }
 }
 
-void CheckCublas(cublasStatus_t status, const char* operation) {
-  if (status != CUBLAS_STATUS_SUCCESS) {
-    throw std::runtime_error(std::string(operation) + ": cuBLAS status " +
-                             std::to_string(status));
-  }
-}
-
 int ReportCudaStatus(cudaError_t status, const char* operation) {
   if (status == cudaSuccess) {
     return 0;

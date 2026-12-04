@@ -4,9 +4,17 @@
 #include <iostream>
 #include <limits>
 #include <stdexcept>
+#include <string>
 #include <string_view>
 
 #include "matmul_gpu.h"
+
+void CheckCublas(cublasStatus_t status, const char* operation) {
+  if (status != CUBLAS_STATUS_SUCCESS) {
+    throw std::runtime_error(std::string(operation) + ": cuBLAS status " +
+                             std::to_string(status));
+  }
+}
 
 LaunchConfig MakeLaunch(MatmulShape shape, int tile, const char* mode) {
   const unsigned int num_columns = 1 + (shape.n - 1) / tile;
@@ -21,7 +29,8 @@ LaunchConfig MakeLaunch(MatmulShape shape, int tile, const char* mode) {
   constexpr unsigned int MAX_GRID_ROWS = 65535;
   const unsigned int num_layers = 1 + (num_rows - 1) / MAX_GRID_ROWS;
   const unsigned int rows_per_layer = 1 + (num_rows - 1) / num_layers;
-  return {dim3(num_columns, rows_per_layer, num_layers), dim3(tile, tile), mode};
+  return {dim3(num_columns, rows_per_layer, num_layers), dim3(tile, tile),
+          mode};
 }
 
 void ComputeMatmul(const LaunchConfig& launch, MatmulShape shape,

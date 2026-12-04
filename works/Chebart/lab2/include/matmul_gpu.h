@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cublas_v2.h>
+
 #include <cstddef>
 
 #include "utils.h"
@@ -32,6 +34,9 @@ void PrepareGpu(const InputMatrices& input, DeviceMatrices& device,
 
 int ReleaseGpuResources(const DeviceMatrices& device,
                         const TimingEvents& events, cublasHandle_t handle);
+
+// Проверка статусов cuBLAS.
+void CheckCublas(cublasStatus_t status, const char* operation);
 
 // Настройка запуска и вычисление.
 LaunchConfig MakeLaunch(MatmulShape shape, int tile, const char* mode);

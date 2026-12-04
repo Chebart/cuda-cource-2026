@@ -1,7 +1,5 @@
 #pragma once
 
-#include <cublas_v2.h>
-
 #include <iosfwd>
 #include <string>
 #include <vector>
@@ -54,10 +52,8 @@ void WriteOutput(const std::string& path, MatmulShape shape,
 
 std::vector<Experiment> ReadExperiments(const std::string& path);
 
-// Проверка статусов CUDA и cuBLAS.
+// Проверка статусов CUDA.
 void CheckCuda(cudaError_t status, const char* operation);
-
-void CheckCublas(cublasStatus_t status, const char* operation);
 
 int ReportCudaStatus(cudaError_t status, const char* operation);
 

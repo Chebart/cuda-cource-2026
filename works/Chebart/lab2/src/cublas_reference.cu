@@ -1,6 +1,7 @@
 #include <cmath>
 #include <utility>
 
+#include "matmul_gpu.h"
 #include "validation.h"
 
 namespace {
