@@ -37,8 +37,8 @@ void ComputeMatmul(const LaunchConfig& launch, MatmulShape shape,
                    const DeviceMatrices& device, cublasHandle_t handle) {
   const std::string_view mode = launch.mode;
   if (mode == "naive") {
-    NaiveMatmul<<<launch.grid, launch.block>>>(device.d_a, device.d_b, device.d_c,
-                                              shape);
+    NaiveMatmul<<<launch.grid, launch.block>>>(device.d_a, device.d_b,
+                                               device.d_c, shape);
   } else if (mode == "tiled") {
     const std::size_t shared_bytes =
         2 * launch.block.x * launch.block.y * sizeof(float);

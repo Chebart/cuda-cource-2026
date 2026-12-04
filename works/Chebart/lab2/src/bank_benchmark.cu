@@ -3,13 +3,17 @@
 #include <iostream>
 #include <stdexcept>
 
+#include "kernels.h"
 #include "utils.h"
 
 namespace {
 
+// Имена констант следуют соглашению лабораторной UPPER_SNAKE_CASE.
+// NOLINTBEGIN(readability-identifier-naming)
 constexpr int BANK_BLOCKS = 1024;
 constexpr int BANK_WARMUPS = 5;
 constexpr int BANK_REPEATS = 25;
+// NOLINTEND(readability-identifier-naming)
 
 float TimeSharedReads(float* d_sums, int padding, cudaEvent_t start,
                       cudaEvent_t stop) {
