@@ -58,7 +58,7 @@ int RunSubmission(int argc, char** argv) {
   try {
     const Options options = ParseOptions(argc, argv);
     input = ReadInput(options.input);
-    const MatrixShape shape = input.shape;
+    const MatmulShape shape = input.shape;
     const auto experiments = ReadExperiments(options.experiments);
 
     const int output_tile =

@@ -16,7 +16,7 @@ struct Options {
 };
 
 struct InputMatrices {
-  MatrixShape shape{};
+  MatmulShape shape{};
   std::vector<float> h_a;
   std::vector<float> h_b;
 };
@@ -46,10 +46,10 @@ void WriteInput(const std::string& path, const InputMatrices& input);
 
 void WriteInput(std::ostream& out, const InputMatrices& input);
 
-void WriteResult(std::ostream& out, MatrixShape shape,
+void WriteResult(std::ostream& out, MatmulShape shape,
                  const std::vector<float>& h_c);
 
-void WriteOutput(const std::string& path, MatrixShape shape,
+void WriteOutput(const std::string& path, MatmulShape shape,
                  const std::vector<float>& h_c);
 
 std::vector<Experiment> ReadExperiments(const std::string& path);
@@ -67,5 +67,5 @@ float ElapsedTime(cudaEvent_t start, cudaEvent_t end);
 double Median(std::vector<double> samples);
 
 void PrintStatistics(const char* mode, const Experiment& experiment,
-                     MatrixShape shape, const std::vector<RunTimes>& samples,
+                     MatmulShape shape, const std::vector<RunTimes>& samples,
                      double max_difference);

@@ -33,7 +33,7 @@ int ParseDimension(std::string_view text) {
   return value;
 }
 
-InputMatrices GenerateInput(MatrixShape shape, std::mt19937& rng) {
+InputMatrices GenerateInput(MatmulShape shape, std::mt19937& rng) {
   InputMatrices input;
   input.shape = shape;
   input.h_a.resize(static_cast<std::size_t>(shape.m) * shape.k);
@@ -49,7 +49,7 @@ InputMatrices GenerateInput(MatrixShape shape, std::mt19937& rng) {
 
 CheckedResults ComputeCheckedResults(const InputMatrices& input, int tile,
                                      cublasHandle_t handle) {
-  const MatrixShape shape = input.shape;
+  const MatmulShape shape = input.shape;
   const std::size_t count = static_cast<std::size_t>(shape.m) * shape.n;
   CheckedResults results{std::vector<float>(count), std::vector<float>(count),
                          std::vector<float>(count)};
@@ -150,7 +150,7 @@ void CheckMode(const char* mode, const std::vector<float>& result,
 
 void CheckCase(const InputMatrices& input, int tile, bool exact,
                cublasHandle_t handle, std::ostream& report) {
-  const MatrixShape shape = input.shape;
+  const MatmulShape shape = input.shape;
   report << shape.m << 'x' << shape.k << 'x' << shape.n << " tile=" << tile
          << '\n';
   const ReferenceMatrices reference = ComputeReference(input, handle);
@@ -177,9 +177,9 @@ void RunChecks(const std::string& report_path) {
     CheckCase(scalar, DEFAULT_TILE, true, handle, report);
 
     std::mt19937 rng(SEED);
-    const MatrixShape shapes[] = {
+    const MatmulShape shapes[] = {
         {16, 16, 16}, {17, 15, 33}, {127, 65, 257}, {256, 256, 256}};
-    for (const MatrixShape shape : shapes) {
+    for (const MatmulShape shape : shapes) {
       CheckCase(GenerateInput(shape, rng), DEFAULT_TILE, false, handle, report);
     }
 
@@ -211,7 +211,7 @@ int RunUtility(int argc, char** argv) {
         throw std::invalid_argument(
             "Usage: submission --generate M K N --output PATH");
       }
-      const MatrixShape shape{ParseDimension(argv[2]), ParseDimension(argv[3]),
+      const MatmulShape shape{ParseDimension(argv[2]), ParseDimension(argv[3]),
                               ParseDimension(argv[4])};
       std::mt19937 rng(SEED);
       WriteInput(argv[6], GenerateInput(shape, rng));

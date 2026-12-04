@@ -11,7 +11,7 @@ struct DoubleMatrices {
   std::vector<double> h_c;
 };
 
-void Multiply(cublasHandle_t handle, double* d_storage, MatrixShape shape,
+void Multiply(cublasHandle_t handle, double* d_storage, MatmulShape shape,
               DoubleMatrices& matrices) {
   double* d_a = d_storage;
   double* d_b = d_a + matrices.h_a.size();
@@ -44,7 +44,7 @@ void Multiply(cublasHandle_t handle, double* d_storage, MatrixShape shape,
 
 ReferenceMatrices ComputeReference(const InputMatrices& input,
                                    cublasHandle_t handle) {
-  const MatrixShape shape = input.shape;
+  const MatmulShape shape = input.shape;
   DoubleMatrices matrices;
   matrices.h_a.assign(input.h_a.begin(), input.h_a.end());
   matrices.h_b.assign(input.h_b.begin(), input.h_b.end());

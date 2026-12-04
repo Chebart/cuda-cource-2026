@@ -3,12 +3,10 @@
 #include "kernels.h"
 
 __global__ void NaiveMatmul(const float* d_a, const float* d_b, float* d_c,
-                            MatrixShape shape, unsigned int tile_columns) {
-  // Деление и остаток переводят линейный номер блока в координаты тайла.
-  const unsigned int row =
-      (blockIdx.x / tile_columns) * blockDim.y + threadIdx.y;
-  const unsigned int col =
-      (blockIdx.x % tile_columns) * blockDim.x + threadIdx.x;
+                            MatmulShape shape) {
+  const unsigned int tile_row = blockIdx.y + blockIdx.z * gridDim.y;
+  const unsigned int row = tile_row * blockDim.y + threadIdx.y;
+  const unsigned int col = blockIdx.x * blockDim.x + threadIdx.x;
   if (row >= static_cast<unsigned int>(shape.m) ||
       col >= static_cast<unsigned int>(shape.n)) {
     return;
@@ -24,7 +22,7 @@ __global__ void NaiveMatmul(const float* d_a, const float* d_b, float* d_c,
 }
 
 __global__ void TiledMatmul(const float* d_a, const float* d_b, float* d_c,
-                            MatrixShape shape, unsigned int tile_columns) {
+                            MatmulShape shape) {
   extern __shared__ float tiles[];
   const unsigned int tile = blockDim.x;
   float* a_tile = tiles;
@@ -32,9 +30,15 @@ __global__ void TiledMatmul(const float* d_a, const float* d_b, float* d_c,
   const unsigned int local_col = threadIdx.x;
   const unsigned int local_row = threadIdx.y;
 
-  // Блоки пронумерованы по строкам тайлов матрицы C.
-  const unsigned int row = (blockIdx.x / tile_columns) * tile + local_row;
-  const unsigned int col = (blockIdx.x % tile_columns) * tile + local_col;
+  const unsigned int tile_row = blockIdx.y + blockIdx.z * gridDim.y;
+  const unsigned int first_row = tile_row * tile;
+  // Лишний блок последнего слоя целиком выходит до первого барьера.
+  if (first_row >= static_cast<unsigned int>(shape.m)) {
+    return;
+  }
+
+  const unsigned int row = first_row + local_row;
+  const unsigned int col = blockIdx.x * tile + local_col;
   const bool valid_row = row < static_cast<unsigned int>(shape.m);
   const bool valid_col = col < static_cast<unsigned int>(shape.n);
   const unsigned int k = shape.k;

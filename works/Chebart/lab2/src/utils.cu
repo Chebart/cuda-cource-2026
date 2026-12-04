@@ -40,7 +40,7 @@ std::vector<float> ReadMatrix(std::istream& file, std::size_t count) {
   return values;
 }
 
-double ComputeGflops(MatrixShape shape, double milliseconds) {
+double ComputeGflops(MatmulShape shape, double milliseconds) {
   return 2.0 * shape.m * shape.k * shape.n / (milliseconds * 1.0e6);
 }
 
@@ -105,7 +105,7 @@ InputMatrices ReadInput(const std::string& path) {
 
   InputMatrices input;
   input.shape = {ReadDimension(file), ReadDimension(file), ReadDimension(file)};
-  const MatrixShape shape = input.shape;
+  const MatmulShape shape = input.shape;
   input.h_a = ReadMatrix(file, static_cast<std::size_t>(shape.m) * shape.k);
   input.h_b = ReadMatrix(file, static_cast<std::size_t>(shape.k) * shape.n);
   file >> std::ws;
@@ -175,7 +175,7 @@ void FinishOutput(std::ofstream& file, const std::string& path) {
 
 void WriteInput(std::ostream& out, const InputMatrices& input) {
   out.imbue(std::locale::classic());
-  const MatrixShape shape = input.shape;
+  const MatmulShape shape = input.shape;
   out << shape.m << ' ' << shape.k << ' ' << shape.n << '\n';
   WriteRows(out, shape.m, shape.k, input.h_a);
   WriteRows(out, shape.k, shape.n, input.h_b);
@@ -187,14 +187,14 @@ void WriteInput(const std::string& path, const InputMatrices& input) {
   FinishOutput(file, path);
 }
 
-void WriteResult(std::ostream& out, MatrixShape shape,
+void WriteResult(std::ostream& out, MatmulShape shape,
                  const std::vector<float>& h_c) {
   out.imbue(std::locale::classic());
   out << shape.m << ' ' << shape.n << '\n';
   WriteRows(out, shape.m, shape.n, h_c);
 }
 
-void WriteOutput(const std::string& path, MatrixShape shape,
+void WriteOutput(const std::string& path, MatmulShape shape,
                  const std::vector<float>& h_c) {
   std::ofstream file(path, std::ios::binary);
   WriteResult(file, shape, h_c);
@@ -240,7 +240,7 @@ double Median(std::vector<double> samples) {
 }
 
 void PrintStatistics(const char* mode, const Experiment& experiment,
-                     MatrixShape shape, const std::vector<RunTimes>& samples,
+                     MatmulShape shape, const std::vector<RunTimes>& samples,
                      double max_difference) {
   std::vector<double> h2d;
   std::vector<double> compute;

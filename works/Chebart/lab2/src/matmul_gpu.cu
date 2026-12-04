@@ -8,7 +8,7 @@
 
 #include "matmul_gpu.h"
 
-LaunchConfig MakeLaunch(MatrixShape shape, int tile, const char* mode) {
+LaunchConfig MakeLaunch(MatmulShape shape, int tile, const char* mode) {
   const unsigned int num_columns = 1 + (shape.n - 1) / tile;
   const unsigned int num_rows = 1 + (shape.m - 1) / tile;
   const std::size_t num_blocks =
@@ -17,20 +17,24 @@ LaunchConfig MakeLaunch(MatrixShape shape, int tile, const char* mode) {
     throw std::runtime_error("Matrix requires too many CUDA blocks");
   }
 
-  const std::size_t shared_bytes = 2 * tile * tile * sizeof(float);
-  return {static_cast<unsigned int>(num_blocks), num_columns, dim3(tile, tile),
-          shared_bytes, mode};
+  // Высокую сетку делим на слои, чтобы не превысить предел CUDA по оси Y.
+  constexpr unsigned int MAX_GRID_ROWS = 65535;
+  const unsigned int num_layers = 1 + (num_rows - 1) / MAX_GRID_ROWS;
+  const unsigned int rows_per_layer = 1 + (num_rows - 1) / num_layers;
+  return {dim3(num_columns, rows_per_layer, num_layers), dim3(tile, tile), mode};
 }
 
-void ComputeMatmul(const LaunchConfig& launch, MatrixShape shape,
+void ComputeMatmul(const LaunchConfig& launch, MatmulShape shape,
                    const DeviceMatrices& device, cublasHandle_t handle) {
   const std::string_view mode = launch.mode;
   if (mode == "naive") {
-    NaiveMatmul<<<launch.num_blocks, launch.block>>>(
-        device.d_a, device.d_b, device.d_c, shape, launch.tile_columns);
+    NaiveMatmul<<<launch.grid, launch.block>>>(device.d_a, device.d_b, device.d_c,
+                                              shape);
   } else if (mode == "tiled") {
-    TiledMatmul<<<launch.num_blocks, launch.block, launch.shared_bytes>>>(
-        device.d_a, device.d_b, device.d_c, shape, launch.tile_columns);
+    const std::size_t shared_bytes =
+        2 * launch.block.x * launch.block.y * sizeof(float);
+    TiledMatmul<<<launch.grid, launch.block, shared_bytes>>>(
+        device.d_a, device.d_b, device.d_c, shape);
   } else {
     const float alpha = 1.0f;
     const float beta = 0.0f;
@@ -85,7 +89,7 @@ void PrepareGpu(const InputMatrices& input, DeviceMatrices& device,
     CheckCublas(cublasCreate(&handle), "cublasCreate");
     const std::chrono::duration<double, std::milli> setup =
         std::chrono::steady_clock::now() - start;
-    const MatrixShape shape = input.shape;
+    const MatmulShape shape = input.shape;
     std::cout << "M K N: " << shape.m << ' ' << shape.k << ' ' << shape.n
               << " | CUDA setup_ms=" << setup.count() << '\n';
     PrintKernelResources();

@@ -2,17 +2,17 @@
 
 #include <cuda_runtime.h>
 
-struct MatrixShape {
+struct MatmulShape {
   int m;
   int k;
   int n;
 };
 
 __global__ void NaiveMatmul(const float* d_a, const float* d_b, float* d_c,
-                            MatrixShape shape, unsigned int tile_columns);
+                            MatmulShape shape);
 
 __global__ void TiledMatmul(const float* d_a, const float* d_b, float* d_c,
-                            MatrixShape shape, unsigned int tile_columns);
+                            MatmulShape shape);
 
 // Параметры отдельного эксперимента с банками shared memory.
 inline constexpr int BANK_THREADS = 256;

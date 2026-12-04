@@ -13,10 +13,8 @@ struct DeviceMatrices {
 };
 
 struct LaunchConfig {
-  unsigned int num_blocks;
-  unsigned int tile_columns;
+  dim3 grid;
   dim3 block;
-  std::size_t shared_bytes;
   const char* mode;
 };
 
@@ -36,9 +34,9 @@ int ReleaseGpuResources(const DeviceMatrices& device,
                         const TimingEvents& events, cublasHandle_t handle);
 
 // Настройка запуска и вычисление.
-LaunchConfig MakeLaunch(MatrixShape shape, int tile, const char* mode);
+LaunchConfig MakeLaunch(MatmulShape shape, int tile, const char* mode);
 
-void ComputeMatmul(const LaunchConfig& launch, MatrixShape shape,
+void ComputeMatmul(const LaunchConfig& launch, MatmulShape shape,
                    const DeviceMatrices& device, cublasHandle_t handle);
 
 RunTimes RunOnce(const InputMatrices& input, const DeviceMatrices& device,
