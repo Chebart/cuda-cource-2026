@@ -5,8 +5,8 @@
 #include <string_view>
 #include <vector>
 
+#include "../include/utils.h"
 #include "kernels.h"
-#include "utils.h"
 
 namespace {
 

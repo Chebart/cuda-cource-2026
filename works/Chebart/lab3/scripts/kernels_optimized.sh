@@ -49,11 +49,8 @@ inputs=("$input_dir/constant.png" "$input_dir/step.png" "$input_dir/example_3x3.
 } | tee "$runtime_dir/validation-report.txt"
 
 awk '
-  BEGIN {
-    print "NPP, блок 32×8. Допуск внутри изображения 5, на рамке 0."
-    print "Вход\tСравнений\tМакс. ошибка\tОтличий\tПревышений"
-  }
   /^input=/ { input = substr($0, 7); inputs[++n] = input }
+  /^reference=/ { reference = substr($0, 11) }
   /^(global|shared) / {
     ++cases[input]
     for (i = 2; i <= NF; ++i) {
@@ -65,6 +62,8 @@ awk '
     }
   }
   END {
+    print reference ", блок 32×8. Допуск внутри изображения 5, на рамке 0."
+    print "Вход\tСравнений\tМакс. ошибка\tОтличий\tПревышений"
     for (i = 1; i <= n; ++i) {
       input = inputs[i]
       printf "%s\t%d\t%d\t%d\t%d\n", input, cases[input], max_error[input],

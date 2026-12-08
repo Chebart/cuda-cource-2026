@@ -7,8 +7,8 @@
 #include <string_view>
 #include <vector>
 
-#include "npp_reference.h"
-#include "utils.h"
+#include "../include/sobel_reference.h"
+#include "../include/utils.h"
 
 namespace {
 
@@ -113,8 +113,13 @@ int main(int argc, char** argv) {
     Image input = ReadPng(argv[1]);
     std::cout << "size=" << input.width << 'x' << input.height
               << " input_channels=" << input.channels << '\n';
+#ifdef SOBEL_USE_NPP
+    std::cout << "reference=NPP\n";
+#else
+    std::cout << "reference=CPU\n";
+#endif
     ConvertToGrayscale(input);
-    const Image expected = ComputeNppReference(input);
+    const Image expected = ComputeSobelReference(input);
     const bool global_ok = CompareOutput("global", expected, ReadPng(argv[2]));
     const bool shared_ok = CompareOutput("shared", expected, ReadPng(argv[3]));
     return global_ok && shared_ok ? 0 : 1;
