@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "npp_reference.h"
+#include "utils.h"
 
 namespace {
 
