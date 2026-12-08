@@ -7,7 +7,7 @@
 #include <string_view>
 #include <utility>
 
-#include "lodepng.h"
+#include "../third_party/lodepng/system_header.h"
 #include "utils.h"
 
 namespace {

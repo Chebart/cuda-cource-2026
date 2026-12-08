@@ -40,19 +40,19 @@ __device__ void CopyPixelGroupToTile(const unsigned char* d_gray,
                                      unsigned image_x, unsigned image_y,
                                      unsigned char* destination) {
   if (image_y > 0 && image_y <= height && image_x > 0 && image_x <= width &&
-      width - image_x >= PIXELS_PER_WORD - 1) {
+      width - image_x >= pixels_per_word - 1) {
     const unsigned char* source =
         d_gray + static_cast<std::size_t>(image_y - 1) * width + image_x - 1;
     if (reinterpret_cast<std::uintptr_t>(source) % alignof(uint32_t) == 0) {
       // Начало тела тайла и шаг строки кратны четырём.
       memcpy(__builtin_assume_aligned(destination, 4),
-             __builtin_assume_aligned(source, 4), PIXELS_PER_WORD);
+             __builtin_assume_aligned(source, 4), pixels_per_word);
       return;
     }
   }
 
   // У невыровненного участка записываем байты сразу в тайл.
-  for (unsigned byte_offset = 0; byte_offset < PIXELS_PER_WORD; ++byte_offset) {
+  for (unsigned byte_offset = 0; byte_offset < pixels_per_word; ++byte_offset) {
     destination[byte_offset] =
         ReadPixel(d_gray, width, height, image_x + byte_offset, image_y);
   }
@@ -66,22 +66,22 @@ __device__ void LoadTile(const unsigned char* d_gray, unsigned width,
                          unsigned height, unsigned char* tile, unsigned block_x,
                          unsigned block_y, unsigned tile_height,
                          unsigned tile_stride) {
-  const unsigned tile_body_x = PIXELS_PER_WORD;
+  const unsigned tile_body_x = pixels_per_word;
   const unsigned thread_idx = threadIdx.y * blockDim.x + threadIdx.x;
   const unsigned block_size = blockDim.x * blockDim.y;
 
-  const unsigned words_per_row = blockDim.x / PIXELS_PER_WORD;
+  const unsigned words_per_row = blockDim.x / pixels_per_word;
   for (unsigned word_idx = thread_idx; word_idx < words_per_row * tile_height;
        word_idx += block_size) {
     const unsigned tile_y = word_idx / words_per_row;
-    const unsigned pixel_offset = word_idx % words_per_row * PIXELS_PER_WORD;
+    const unsigned pixel_offset = word_idx % words_per_row * pixels_per_word;
     const unsigned tile_idx = tile_y * tile_stride + tile_body_x + pixel_offset;
     CopyPixelGroupToTile(d_gray, width, height, block_x + pixel_offset + 1,
                          block_y + tile_y, tile + tile_idx);
   }
 
   // Загружаем левый halo, хвост строки после полных слов и правый halo.
-  const unsigned packed_width = words_per_row * PIXELS_PER_WORD;
+  const unsigned packed_width = words_per_row * pixels_per_word;
   const unsigned remaining_columns = blockDim.x - packed_width + 2;
   for (unsigned byte_idx = thread_idx;
        byte_idx < remaining_columns * tile_height; byte_idx += block_size) {
@@ -118,7 +118,7 @@ __global__ void SobelSharedOptimized(const unsigned char* d_grayscale,
     return;
   }
 
-  const unsigned tile_x = PIXELS_PER_WORD + threadIdx.x;
+  const unsigned tile_x = pixels_per_word + threadIdx.x;
   const unsigned first_tile_y = 1 + threadIdx.y * rows_per_thread;
   const unsigned char* window_top =
       tile + (first_tile_y - 1) * tile_stride + tile_x - 1;

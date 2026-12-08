@@ -49,9 +49,8 @@ cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_CUDA_ARCHITECTURES=86
 cmake --build build --target submission -j
 ```
 
-Замените `86` на архитектуру своей GPU. CMake загружает закреплённую
-ревизию LodePNG. Путь к локальной копии можно передать как
-`-DFETCHCONTENT_SOURCE_DIR_LODEPNG=/path/to/lodepng`.
+Замените `86` на архитектуру своей GPU. Исходники LodePNG с лицензией
+включены в `third_party/lodepng`. Сборка `submission` работает без Git и сети.
 Для сверки соберите цель `check_sobel` с заголовками и библиотеками NPP.
 Цель `submission_baseline` собирает исходные ядра для сравнения.
 

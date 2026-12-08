@@ -11,7 +11,7 @@
 
 namespace {
 
-constexpr int TOLERANCE = 5;
+constexpr int tolerance = 5;
 
 Image MakePattern(unsigned width, unsigned height) {
   const std::size_t n = static_cast<std::size_t>(width) * height;
@@ -78,12 +78,12 @@ bool CompareOutput(const char* mode, const Image& expected,
                           y == expected.height - 1;
       max_error = std::max(max_error, error);
       mismatches += error != 0;
-      violations += error > (border ? 0 : TOLERANCE);
+      violations += error > (border ? 0 : tolerance);
     }
   }
 
   std::cout << mode << " compared_pixels=" << expected.h_pixels.size()
-            << " tolerance=" << TOLERANCE
+            << " tolerance=" << tolerance
             << " border_tolerance=0 max_error=" << max_error
             << " mismatches=" << mismatches << " violations=" << violations
             << " result=" << (violations == 0 ? "PASS" : "FAIL") << '\n';

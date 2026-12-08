@@ -10,7 +10,7 @@
 
 namespace {
 
-constexpr const char* MODES[] = {"global", "shared"};
+constexpr const char* modes[] = {"global", "shared"};
 
 struct SobelGpu {
   unsigned char* d_grayscale = nullptr;
@@ -68,8 +68,8 @@ RunTimes RunOnce(const Image& input, const SobelGpu& gpu,
         gpu.d_grayscale, gpu.d_edges, input.width, input.height);
 #else
     const unsigned tile_stride =
-        ((block_size.x + PIXELS_PER_WORD) / PIXELS_PER_WORD + 1) *
-        PIXELS_PER_WORD;
+        ((block_size.x + pixels_per_word) / pixels_per_word + 1) *
+        pixels_per_word;
     const std::size_t tile_bytes = tile_stride * (output_height + 2);
     SobelSharedOptimized<<<num_blocks, block_size, tile_bytes>>>(
         gpu.d_grayscale, gpu.d_edges, input.width, input.height,
@@ -123,7 +123,7 @@ int main(int argc, char** argv) {
     WriteSelectedResult(options, image, gpu, experiments);
 
     for (const Experiment& experiment : experiments) {
-      for (const char* mode : MODES) {
+      for (const char* mode : modes) {
         if (std::string_view(mode) == "global" &&
             experiment.rows_per_thread != 1) {
           continue;

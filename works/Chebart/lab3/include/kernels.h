@@ -4,7 +4,7 @@
 
 #include <cstdint>
 
-constexpr unsigned PIXELS_PER_WORD = sizeof(uint32_t);
+constexpr unsigned pixels_per_word = sizeof(uint32_t);
 
 __global__ void SobelGlobal(const unsigned char* d_grayscale,
                             unsigned char* d_edges, unsigned width,

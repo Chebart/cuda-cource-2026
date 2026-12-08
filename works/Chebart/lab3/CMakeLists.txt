@@ -2,16 +2,11 @@ cmake_minimum_required(VERSION 3.20)
 project(lab3 LANGUAGES CXX CUDA)
 
 find_package(CUDAToolkit REQUIRED)
-include(FetchContent)
 
-FetchContent_Declare(
-  lodepng
-  GIT_REPOSITORY https://github.com/lvandeve/lodepng.git
-  GIT_TAG ed6fe5825c6a4fbb7f58ab35a4231c7543cd452a)
-FetchContent_MakeAvailable(lodepng)
-
-add_library(lodepng STATIC "${lodepng_SOURCE_DIR}/lodepng.cpp")
-target_include_directories(lodepng SYSTEM PUBLIC "${lodepng_SOURCE_DIR}")
+set(LODEPNG_BUILD_DIR "${CMAKE_CURRENT_BINARY_DIR}/lodepng")
+configure_file(third_party/lodepng/lodepng.header "${LODEPNG_BUILD_DIR}/lodepng.h" COPYONLY)
+configure_file(third_party/lodepng/lodepng.source "${LODEPNG_BUILD_DIR}/lodepng.cpp" COPYONLY)
+add_library(lodepng STATIC "${LODEPNG_BUILD_DIR}/lodepng.cpp")
 
 add_executable(submission src/main.cu src/kernels_baseline.cu src/kernels_optimized.cu src/utils.cu)
 add_executable(submission_baseline EXCLUDE_FROM_ALL src/main.cu src/kernels_baseline.cu
