@@ -10,7 +10,7 @@
 - [`memcheck`](sanitizer/memcheck/README.md) — неверный размер выделения памяти.
 - [`racecheck`](sanitizer/racecheck/README.md) — обмен между warp через shared memory.
 - [`initcheck`](sanitizer/initcheck/README.md) — чтение неинициализированной ячейки.
-- [`synccheck`](sanitizer/synccheck/README.md) — расходящееся участие в барьере.
+- [`synccheck`](sanitizer/synccheck/README.md) — неверная маска участников `__syncwarp()`.
 
 ### Nsight Systems
 
