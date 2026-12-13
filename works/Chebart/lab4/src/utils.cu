@@ -20,8 +20,8 @@
 
 namespace {
 
-constexpr const char* CHECKPOINT_VERSION = "lab4-mlp-1";
-constexpr std::uintmax_t MAX_CHECKPOINT_BYTES = 1024 * 1024;
+constexpr const char* checkpoint_version = "lab4-mlp-1";
+constexpr std::uintmax_t max_checkpoint_bytes = 1024 * 1024;
 
 std::string_view ReadOptionValue(int argc, char** argv, int idx) {
   if (idx + 1 == argc || std::string_view(argv[idx + 1]).empty() ||
@@ -60,14 +60,14 @@ std::ifstream OpenInput(const std::filesystem::path& path) {
 }
 
 std::string_view NextField(std::string_view& row) {
-  constexpr std::string_view WHITESPACE = " \t\r\n\v\f";
-  const std::size_t first = row.find_first_not_of(WHITESPACE);
+  constexpr std::string_view whitespace = " \t\r\n\v\f";
+  const std::size_t first = row.find_first_not_of(whitespace);
   if (first == std::string_view::npos) {
     return {};
   }
 
   row.remove_prefix(first);
-  const auto field = row.substr(0, row.find_first_of(WHITESPACE));
+  const auto field = row.substr(0, row.find_first_of(whitespace));
   row.remove_prefix(field.size());
   return field;
 }
@@ -193,7 +193,7 @@ Options ParseOptions(int argc, char** argv) {
       options.epochs = ParsePositive(value, std::numeric_limits<int>::max());
       has_epochs = true;
     } else if (flag == "--batch-size" && !has_batch_size) {
-      options.batch_size = ParsePositive(value, MAX_BATCH_SIZE);
+      options.batch_size = ParsePositive(value, max_supported_batch_size);
       has_batch_size = true;
     } else {
       throw std::invalid_argument("Unknown or repeated option: " +
@@ -222,16 +222,16 @@ std::vector<float> ReadEvalInputs(const std::filesystem::path& path) {
 std::vector<float> ReadCheckpoint(const std::filesystem::path& path) {
   std::error_code error;
   const auto bytes = std::filesystem::file_size(path, error);
-  if (error || bytes == 0 || bytes > MAX_CHECKPOINT_BYTES) {
+  if (error || bytes == 0 || bytes > max_checkpoint_bytes) {
     throw std::invalid_argument("Invalid checkpoint: " + path.string());
   }
 
   auto input = OpenInput(path);
   std::string version;
-  if (!(input >> version) || version != CHECKPOINT_VERSION) {
+  if (!(input >> version) || version != checkpoint_version) {
     throw std::invalid_argument("Invalid checkpoint version");
   }
-  std::vector<float> weights(PARAMETER_COUNT);
+  std::vector<float> weights(parameter_count);
   for (float& weight : weights) {
     if (!(input >> weight) || !std::isfinite(weight)) {
       throw std::invalid_argument("Invalid checkpoint weights");
@@ -245,7 +245,7 @@ std::vector<float> ReadCheckpoint(const std::filesystem::path& path) {
 
 void WriteCheckpoint(const std::filesystem::path& path,
                      const std::vector<float>& weights) {
-  WriteValues(path, weights, CHECKPOINT_VERSION);
+  WriteValues(path, weights, checkpoint_version);
 }
 
 void WritePredictions(const std::filesystem::path& path,
@@ -281,7 +281,8 @@ std::vector<Experiment> ReadExperiments(const std::filesystem::path& path) {
                                   RowLocation(path, line_number));
     }
 
-    if (experiment.batch_size <= 0 || experiment.batch_size > MAX_BATCH_SIZE ||
+    if (experiment.batch_size <= 0 ||
+        experiment.batch_size > max_supported_batch_size ||
         experiment.epochs <= 0 || experiment.block_size <= 0 ||
         experiment.block_size > 1024 ||
         (experiment.block_size & (experiment.block_size - 1)) != 0 ||

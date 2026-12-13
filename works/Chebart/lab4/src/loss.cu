@@ -4,7 +4,7 @@
 
 int NumBlocksForFloat4(int n, int block_size) {
   // При n > 0 округляем вверх, чтобы обработать неполный последний блок.
-  return (n - 1) / (block_size * FLOATS_PER_VECTOR) + 1;
+  return (n - 1) / (block_size * floats_per_vector) + 1;
 }
 
 void MseLoss::Forward(const float* d_predictions, const float* d_targets,

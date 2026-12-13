@@ -33,14 +33,14 @@ void ReleaseLinear(const LinearLayer& layer) {
 
 std::vector<float> InitializeParameters(std::uint32_t seed) {
   std::mt19937 random(seed);
-  const float limit = std::sqrt(6.0f / (HIDDEN_SIZE + 1));
+  const float limit = std::sqrt(6.0f / (hidden_size + 1));
   std::uniform_real_distribution<float> weight(-limit, limit);
-  std::vector<float> h_parameters(PARAMETER_COUNT, 0.0f);
-  for (int idx = 0; idx < HIDDEN_SIZE; ++idx) {
-    h_parameters[W1_OFFSET + idx] = weight(random);
+  std::vector<float> h_parameters(parameter_count, 0.0f);
+  for (int idx = 0; idx < hidden_size; ++idx) {
+    h_parameters[w1_offset + idx] = weight(random);
   }
-  for (int idx = 0; idx < HIDDEN_SIZE; ++idx) {
-    h_parameters[W2_OFFSET + idx] = weight(random);
+  for (int idx = 0; idx < hidden_size; ++idx) {
+    h_parameters[w2_offset + idx] = weight(random);
   }
   return h_parameters;
 }
@@ -63,21 +63,21 @@ void PrepareModel(Mlp& model, int batch_capacity, bool training) {
   PrepareLinear(model.output);
 
   const std::size_t batch_bytes = batch_capacity * sizeof(float);
-  const std::size_t hidden_bytes = HIDDEN_SIZE * batch_bytes;
-  CheckCuda(cudaMalloc(&model.d_parameters, PARAMETER_COUNT * sizeof(float)),
+  const std::size_t hidden_bytes = hidden_size * batch_bytes;
+  CheckCuda(cudaMalloc(&model.d_parameters, parameter_count * sizeof(float)),
             "allocate parameters");
-  model.hidden.d_parameters = model.d_parameters + W1_OFFSET;
-  model.output.d_parameters = model.d_parameters + W2_OFFSET;
+  model.hidden.d_parameters = model.d_parameters + w1_offset;
+  model.output.d_parameters = model.d_parameters + w2_offset;
   CheckCuda(cudaMalloc(&model.d_z, hidden_bytes), "allocate preactivations");
   CheckCuda(cudaMalloc(&model.d_h, hidden_bytes), "allocate activations");
   CheckCuda(cudaMalloc(&model.d_predictions, batch_bytes),
             "allocate predictions");
 
   if (training) {
-    CheckCuda(cudaMalloc(&model.d_gradients, PARAMETER_COUNT * sizeof(float)),
+    CheckCuda(cudaMalloc(&model.d_gradients, parameter_count * sizeof(float)),
               "allocate parameter gradients");
-    model.hidden.d_gradients = model.d_gradients + W1_OFFSET;
-    model.output.d_gradients = model.d_gradients + W2_OFFSET;
+    model.hidden.d_gradients = model.d_gradients + w1_offset;
+    model.output.d_gradients = model.d_gradients + w2_offset;
     CheckCuda(cudaMalloc(&model.d_dh, hidden_bytes), "allocate dh");
     CheckCuda(cudaMalloc(&model.d_dz, hidden_bytes), "allocate dz");
     CheckCuda(cudaMalloc(&model.d_ones, batch_bytes), "allocate ones");
@@ -202,22 +202,22 @@ void Mlp::Backward(const float* d_inputs, const float* d_prediction_gradients,
 
 void SgdStep(const Mlp& model, float learning_rate, bool split) {
   if (split) {
-    SgdUpdate<<<1, HIDDEN_SIZE, 0, model.stream>>>(
-        model.d_parameters + W1_OFFSET, model.d_gradients + W1_OFFSET,
-        learning_rate, HIDDEN_SIZE);
-    SgdUpdate<<<1, HIDDEN_SIZE, 0, model.stream>>>(
-        model.d_parameters + B1_OFFSET, model.d_gradients + B1_OFFSET,
-        learning_rate, HIDDEN_SIZE);
-    SgdUpdate<<<1, HIDDEN_SIZE, 0, model.stream>>>(
-        model.d_parameters + W2_OFFSET, model.d_gradients + W2_OFFSET,
-        learning_rate, HIDDEN_SIZE);
-    SgdUpdate<<<1, 1, 0, model.stream>>>(model.d_parameters + B2_OFFSET,
-                                         model.d_gradients + B2_OFFSET,
+    SgdUpdate<<<1, hidden_size, 0, model.stream>>>(
+        model.d_parameters + w1_offset, model.d_gradients + w1_offset,
+        learning_rate, hidden_size);
+    SgdUpdate<<<1, hidden_size, 0, model.stream>>>(
+        model.d_parameters + b1_offset, model.d_gradients + b1_offset,
+        learning_rate, hidden_size);
+    SgdUpdate<<<1, hidden_size, 0, model.stream>>>(
+        model.d_parameters + w2_offset, model.d_gradients + w2_offset,
+        learning_rate, hidden_size);
+    SgdUpdate<<<1, 1, 0, model.stream>>>(model.d_parameters + b2_offset,
+                                         model.d_gradients + b2_offset,
                                          learning_rate, 1);
   } else {
-    constexpr int SGD_BLOCK_SIZE = 64;
-    SgdUpdate<<<1, SGD_BLOCK_SIZE, 0, model.stream>>>(
-        model.d_parameters, model.d_gradients, learning_rate, PARAMETER_COUNT);
+    constexpr int sgd_block_size = 64;
+    SgdUpdate<<<1, sgd_block_size, 0, model.stream>>>(
+        model.d_parameters, model.d_gradients, learning_rate, parameter_count);
   }
   CheckCuda(cudaGetLastError(), "launch SGD");
 }

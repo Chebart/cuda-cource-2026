@@ -73,7 +73,7 @@ void RunOnce(Mlp& model, const BatchBuffers& buffers, std::size_t offset,
   PopRange();
 
   PushRange("SGD");
-  SgdStep(model, LEARNING_RATE, LAB4_SPLIT_SGD);
+  SgdStep(model, default_learning_rate, LAB4_SPLIT_SGD);
   PopRange();
 }
 
@@ -142,10 +142,10 @@ RunTimes Train(Mlp& model, const BatchBuffers& buffers,
   using Clock = std::chrono::steady_clock;
   const std::size_t count = data.h_inputs.size();
   const std::size_t steps = (count - 1) / experiment.batch_size + 1;
-  const auto h_weights = InitializeParameters(SEED);
+  const auto h_weights = InitializeParameters(default_seed);
   std::vector<std::size_t> order(count);
   std::iota(order.begin(), order.end(), std::size_t{0});
-  std::mt19937 random(SEED);
+  std::mt19937 random(default_seed);
   TrainingData shuffled{std::vector<float>(count), std::vector<float>(count)};
 
   CheckCuda(cudaMemcpyAsync(model.d_parameters, h_weights.data(),
@@ -211,7 +211,7 @@ void EvaluateFile(const Options& options, Mlp& model, BatchBuffers& buffers) {
   }
 
   const int capacity = static_cast<int>(
-      std::min<std::size_t>(DEFAULT_BATCH_SIZE, h_inputs.size()));
+      std::min<std::size_t>(default_batch_size, h_inputs.size()));
   PrepareModel(model, capacity, false);
   PrepareBuffers(buffers, h_inputs.size(), capacity, 0, false);
   WritePredictions(options.output,
@@ -236,7 +236,7 @@ void PrepareTraining(Mlp& model, BatchBuffers& buffers, std::size_t count,
 }
 
 void SaveModel(const Mlp& model, const std::filesystem::path& path) {
-  std::vector<float> h_weights(PARAMETER_COUNT);
+  std::vector<float> h_weights(parameter_count);
   CheckCuda(
       cudaMemcpy(h_weights.data(), model.d_parameters,
                  h_weights.size() * sizeof(float), cudaMemcpyDeviceToHost),
@@ -261,7 +261,7 @@ int main(int argc, char** argv) {
       const TrainingData data = ReadTrainingData(options.input);
       const auto experiments = ReadExperiments(options.experiments);
       const Experiment ordinary{options.batch_size, options.epochs,
-                                DEFAULT_BLOCK_SIZE, 0, 1};
+                                default_block_size, 0, 1};
       PrepareTraining(model, buffers, data.h_inputs.size(), ordinary.batch_size,
                       experiments);
       Train(model, buffers, data, ordinary, true);

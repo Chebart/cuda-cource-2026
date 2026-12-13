@@ -7,12 +7,12 @@
 #include <cstdint>
 #include <vector>
 
-inline constexpr int HIDDEN_SIZE = 16;
-inline constexpr int W1_OFFSET = 0;
-inline constexpr int B1_OFFSET = W1_OFFSET + HIDDEN_SIZE;
-inline constexpr int W2_OFFSET = B1_OFFSET + HIDDEN_SIZE;
-inline constexpr int B2_OFFSET = W2_OFFSET + HIDDEN_SIZE;
-inline constexpr int PARAMETER_COUNT = B2_OFFSET + 1;
+inline constexpr int hidden_size = 16;
+inline constexpr int w1_offset = 0;
+inline constexpr int b1_offset = w1_offset + hidden_size;
+inline constexpr int w2_offset = b1_offset + hidden_size;
+inline constexpr int b2_offset = w2_offset + hidden_size;
+inline constexpr int parameter_count = b2_offset + 1;
 
 struct LinearLayer {
   int input_size;
@@ -44,9 +44,9 @@ struct Mlp {
   cudaStream_t stream = nullptr;
   cublasHandle_t cublas = nullptr;
   cudnnHandle_t cudnn = nullptr;
-  LinearLayer hidden{1, HIDDEN_SIZE};
+  LinearLayer hidden{1, hidden_size};
   TanhLayer activation;
-  LinearLayer output{HIDDEN_SIZE, 1};
+  LinearLayer output{hidden_size, 1};
 
   float* d_parameters = nullptr;
   float* d_gradients = nullptr;

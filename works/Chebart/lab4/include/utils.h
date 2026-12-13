@@ -10,20 +10,20 @@
 #include <string>
 #include <vector>
 
-inline constexpr int DEFAULT_EPOCHS = 100;
-inline constexpr int DEFAULT_BATCH_SIZE = 32;
-inline constexpr int DEFAULT_BLOCK_SIZE = 64;
-inline constexpr float LEARNING_RATE = 0.05f;
-inline constexpr std::uint32_t SEED = 42;
-inline constexpr int MAX_BATCH_SIZE = (1 << 27) / 16;
+inline constexpr int default_epochs = 100;
+inline constexpr int default_batch_size = 32;
+inline constexpr int default_block_size = 64;
+inline constexpr float default_learning_rate = 0.05f;
+inline constexpr std::uint32_t default_seed = 42;
+inline constexpr int max_supported_batch_size = (1 << 27) / 16;
 
 struct Options {
   std::filesystem::path input;
   std::filesystem::path output;
   std::filesystem::path experiments;
   bool training = false;
-  int epochs = DEFAULT_EPOCHS;
-  int batch_size = DEFAULT_BATCH_SIZE;
+  int epochs = default_epochs;
+  int batch_size = default_batch_size;
 };
 
 struct TrainingData {

@@ -5,13 +5,13 @@
 namespace {
 
 __device__ unsigned GroupStart() {
-  return (blockIdx.x * blockDim.x + threadIdx.x) * FLOATS_PER_VECTOR;
+  return (blockIdx.x * blockDim.x + threadIdx.x) * floats_per_vector;
 }
 
 __device__ bool CanAccessFloat4(const float* ptr, unsigned first,
                                 unsigned count) {
   // Срез со смещением может нарушить выравнивание исходного буфера.
-  return first < count && count - first >= FLOATS_PER_VECTOR &&
+  return first < count && count - first >= floats_per_vector &&
          reinterpret_cast<std::uintptr_t>(ptr + first) % alignof(float4) == 0;
 }
 
