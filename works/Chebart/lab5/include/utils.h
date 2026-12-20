@@ -19,7 +19,7 @@ constexpr int DEFAULT_BATCH_SIZE = 128;
 constexpr int MAX_BATCH_SIZE = 128;
 constexpr int DEFAULT_MICRO_BATCH_SIZE = 32;
 constexpr int DEFAULT_BLOCK_SIZE = 128;
-constexpr float DEFAULT_LEARNING_RATE = 0.1f;
+constexpr float DEFAULT_LEARNING_RATE = 0.03f;
 constexpr std::uint32_t DEFAULT_SEED = 42;
 
 struct Options {

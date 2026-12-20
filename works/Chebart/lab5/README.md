@@ -122,7 +122,7 @@ cmake --build build --target submission check_cnn submission_baseline -j 4
 | --- | --- | --- |
 | `--batch-size N` | Оба | Размер батча от 1 до 128, по умолчанию 128 |
 | `--micro-batch-size N` | Оба | Размер части батча от 1 до 128, по умолчанию 32 |
-| `--epochs N`, `--learning-rate RATE`, `--seed N` | `train` | Число эпох, шаг SGD и seed для весов и перестановок. По умолчанию 20, 0.1 и 42 |
+| `--epochs N`, `--learning-rate RATE`, `--seed N` | `train` | Число эпох, шаг SGD и seed для весов и перестановок. По умолчанию 20, 0.03 и 42 |
 | `--validation FILE` | `train` | Оценка train и validation с фиксированными весами после каждой эпохи. Без флага выводятся метрики `train_aug_*` во время обучения |
 | `--test FILE` | `train` | Оценка тестовой выборки каждые четыре эпохи и в конце обучения. Без флага программа не загружает эту выборку |
 | `--profile-steps N` | `train` | Замер N шагов после восьми шагов прогрева |
@@ -159,7 +159,7 @@ CUDA. [Эталон PyTorch](tests/reference.py) повторяет вычисл
 | --- | --- | --- |
 | 81 положение окна с отражением и без него, затем eval | CPU и GPU воспроизводят `pad(mode="reflect")` и нормализацию PyTorch. В eval окно исходное | Ошибка 0 во всех 162 преобразованиях и в eval |
 | Forward и loss, 3 изображения | Активации, логиты и средний loss совпадают с PyTorch в пределах допусков | Активации `1.53e-5`, логиты `3.96e-6`, loss `9.54e-7` |
-| Backward и один шаг SGD на том же батче | Градиенты и новые веса совпадают с эталоном | Градиенты параметров `1.55e-6`, веса `1.57e-7` |
+| Backward и одно обновление SGD на том же батче, шаг 0,03 | Градиенты и новые веса совпадают с эталоном | Градиенты параметров `1.55e-6`, веса `5.96e-8` |
 | LayerNorm `3×7` со сдвигом на один float и `3×512`, включая постоянные и почти постоянные строки | Выход и производные по входу, γ и β совпадают с PyTorch | Выход `1.19e-7`, dX `3.05e-5`, dγ `1.19e-7`, dβ `0` |
 | Softmax и cross-entropy, логиты от −1000 до 1000, равные максимумы | Конечный loss, сумма вероятностей 1, при равенстве выбран меньший индекс | Ошибка loss 0, суммы `1.19e-7`, градиента `1.49e-8`. Из классов 0 и 99 выбран 0 |
 | Центральные разности для LayerNorm, cross-entropy и выбранных весов Conv 1, LayerNorm и Linear 3 | Производные согласуются с изменением функции при малом сдвиге аргумента | Максимальная ошибка `3.27e-7` у веса выходного слоя |
@@ -203,8 +203,8 @@ python tests/check_cli.py build/submission build/synthetic
 
 Отдельная команда применяет [критерий раннера](../../lab5.md#что-проверяет-раннер)
 к двум локальным наборам по 52 обучающих и 20 проверочных изображений.
-При допуске в 3 ошибки получены 5 ошибок на `color` (75%) и 15 на `patch` (25%).
-Команда возвращает код 1. Входы раннера курса неизвестны.
+С параметрами по умолчанию модель правильно классифицировала все 20 изображений
+на каждом наборе (`color` и `patch`). Допуск для каждого набора — 3 ошибки.
 
 ```bash
 python tests/check_cli.py build/submission build/synthetic --quality
@@ -318,8 +318,8 @@ bash scripts/profile.sh build build/data/profile.bin
 ### Ресурсы коротких запусков
 
 На двух локальных наборах из проверки CLI при одном CPU обучение заняло
-до 1,712 с, оценка — до 0,996 с. Пик RSS составил 586 МиБ. Прирост занятой
-памяти всей GPU достиг 185 МиБ. Под WSL драйвер не показал пик VRAM
+до 1,770 с, оценка — до 0,871 с. Пик RSS составил 605 МиБ. Прирост занятой
+памяти всей GPU достиг 173 МиБ. Под WSL драйвер не показал пик VRAM
 отдельного процесса, поэтому соблюдение лимита раннера не подтверждено.
 
 ```bash
@@ -375,7 +375,9 @@ bash scripts/measure_runner.sh ./build/submission \
 ### Параметры обучения
 
 Обучение длится 20 эпох с перемешиванием перед каждой эпохой.
-Используем SGD с постоянным шагом 0,1 без momentum и weight decay.
+Используем SGD без momentum и weight decay. По умолчанию шаг равен 0,03.
+Для полного обучения на CIFAR-100 и профилирования явно задаём постоянный
+шаг 0,1.
 На 45 000 изображений за эпоху приходится 351 батч по 128 и один батч
 из 72 примеров. Всего выполняется 7 040 обновлений.
 
@@ -428,7 +430,8 @@ cp build/data/cifar-100-binary/test.bin build/report/test.bin
 # Обучение CUDA и оценка сохранённых весов
 ./build/submission --mode train --input build/data/train.bin \
   --validation build/data/validation.bin --test build/report/test.bin \
-  --output build/report/model.ckpt --micro-batch-size 128 | tee build/report/cuda.log
+  --output build/report/model.ckpt --micro-batch-size 128 --learning-rate 0.1 \
+  | tee build/report/cuda.log
 
 ./build/submission --input build/report/test.bin --output build/report/predictions.txt \
   --errors build/report/errors.txt --micro-batch-size 128 | tee build/report/cuda-test.log
@@ -438,7 +441,7 @@ cp build/data/cifar-100-binary/test.bin build/report/test.bin
 
 python tests/reference.py train --training build/data/train.bin \
   --validation build/data/validation.bin --test build/report/test.bin \
-  --initial build/report/initial.ckpt --output build/report/pytorch.pt \
+  --initial build/report/initial.ckpt --output build/report/pytorch.pt --rate 0.1 \
   | tee build/report/pytorch.log
 
 # График и таблица по эпохам

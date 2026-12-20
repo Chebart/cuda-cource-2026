@@ -16,6 +16,7 @@ MAGIC = b"lab5-cnn-fp32-v2\x00"
 RECORD_BYTES = 3074
 BATCH = 3
 TEST_INTERVAL = 4
+DEFAULT_LEARNING_RATE = 0.03
 MEAN = (0.50704209, 0.48662090, 0.44129163)
 STDDEV = (0.26725826, 0.25643578, 0.27614625)
 
@@ -134,7 +135,7 @@ def check_model(stream: BinaryIO) -> None:
     compare("all parameter gradients", gradients, reference)
     compare("mean loss", read_tensor(stream, (1,)), loss.view(1))
 
-    torch.optim.SGD(model.parameters(), lr=0.1).step()
+    torch.optim.SGD(model.parameters(), lr=DEFAULT_LEARNING_RATE).step()
     updated = torch.cat([parameter.detach().flatten() for parameter in model.parameters()])
     compare("SGD step", read_tensor(stream, (count,)), updated)
     copy_parameters(model, initial)
@@ -414,7 +415,7 @@ def main() -> None:
     training.add_argument("--precision", choices=("fp32", "bf16"), default="fp32")
     training.add_argument("--epochs", type=int, default=20)
     training.add_argument("--batch-size", type=int, default=128)
-    training.add_argument("--rate", type=float, default=0.1)
+    training.add_argument("--rate", type=float, default=DEFAULT_LEARNING_RATE)
     training.add_argument("--seed", type=int, default=42)
     parser.add_argument("--threads", type=int, default=2)
     args = parser.parse_args()

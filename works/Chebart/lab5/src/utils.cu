@@ -130,7 +130,9 @@ void PrintHelp() {
          "eval (default): load model.ckpt beside --input and write one class "
          "per line.\n"
          "Both: --batch-size N (128), --micro-batch-size N (32), max 128.\n"
-         "Train: --epochs N (20), --learning-rate RATE (0.1), --seed N (42),\n"
+         "Train: --epochs N (20), --learning-rate RATE ("
+      << DEFAULT_LEARNING_RATE
+      << "), --seed N (42),\n"
          "       --validation FILE, --test FILE (every "
       << TEST_INTERVAL
       << " epochs and at the end),\n"
