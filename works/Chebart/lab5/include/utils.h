@@ -14,6 +14,7 @@ constexpr int IMAGE_CHANNELS = 3;
 constexpr int IMAGE_PIXELS = IMAGE_CHANNELS * IMAGE_SIZE * IMAGE_SIZE;
 constexpr int CLASS_COUNT = 100;
 constexpr int DEFAULT_EPOCHS = 20;
+constexpr int TEST_INTERVAL = 4;
 constexpr int DEFAULT_BATCH_SIZE = 128;
 constexpr int MAX_BATCH_SIZE = 128;
 constexpr int DEFAULT_MICRO_BATCH_SIZE = 32;
@@ -25,6 +26,7 @@ struct Options {
   std::filesystem::path input;
   std::filesystem::path output;
   std::filesystem::path validation;
+  std::filesystem::path test;
   std::filesystem::path errors;
   std::filesystem::path experiments;
   bool training = false;

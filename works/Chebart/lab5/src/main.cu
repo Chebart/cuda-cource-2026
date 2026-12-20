@@ -27,6 +27,12 @@ namespace {
 
 using Clock = std::chrono::steady_clock;
 
+struct TrainingData {
+  Dataset train;
+  Dataset validation;
+  Dataset test;
+};
+
 struct Evaluation {
   std::vector<int> h_predictions;
   Compaction errors;
@@ -219,26 +225,47 @@ Evaluation Evaluate(Cnn& model, Batch& batch, const Dataset& data,
   return result;
 }
 
-void PrintEpochScores(Cnn& model, Batch& batch, const Dataset& data,
-                      const Dataset& validation, const BatchMetrics& online,
-                      int capacity, int block_size) {
-  if (validation.h_labels.empty()) {
-    PrintMetrics("train_aug", online, data.h_labels.size());
-    return;
+void PrintEpochScores(Cnn& model, Batch& batch, const TrainingData& data,
+                      const BatchMetrics& online, int capacity, int block_size,
+                      bool test_due) {
+  if (data.validation.h_labels.empty()) {
+    PrintMetrics("train_aug", online, data.train.h_labels.size());
+  } else {
+    const auto train =
+        Evaluate(model, batch, data.train, capacity, block_size, false);
+    PrintMetrics("train", train.metrics, data.train.h_labels.size());
+
+    const auto validation =
+        Evaluate(model, batch, data.validation, capacity, block_size, false);
+    std::cout << ' ';
+    PrintMetrics("validation", validation.metrics,
+                 data.validation.h_labels.size());
   }
-  const auto train = Evaluate(model, batch, data, capacity, block_size, false);
-  PrintMetrics("train", train.metrics, data.h_labels.size());
-  const auto evaluated =
-      Evaluate(model, batch, validation, capacity, block_size, false);
-  std::cout << ' ';
-  PrintMetrics("validation", evaluated.metrics, validation.h_labels.size());
+
+  if (test_due && !data.test.h_labels.empty()) {
+    const auto test =
+        Evaluate(model, batch, data.test, capacity, block_size, false);
+    std::cout << ' ';
+    PrintMetrics("test", test.metrics, data.test.h_labels.size());
+  }
 }
 
-RunTimes RunOnce(const Options& options, const Dataset& data,
-                 const Dataset& validation, int block_size, bool report) {
+void PrintTrainingSummary(const RunTimes& times, std::size_t gpu_bytes,
+                          int capacity) {
+  std::cout << "training_ms=" << times.training_ms
+            << " updates=" << times.updates
+            << " step_ms=" << times.training_ms / times.updates
+            << " allocated_gpu_bytes=" << gpu_bytes
+            << " micro_batch_size=" << capacity << '\n';
+}
+
+RunTimes RunOnce(const Options& options, const TrainingData& data,
+                 int block_size, bool report) {
   Cnn model = MakeModel();
   const int capacity = BatchCapacity(
-      options, std::max(data.h_labels.size(), validation.h_labels.size()));
+      options,
+      std::max({data.train.h_labels.size(), data.validation.h_labels.size(),
+                data.test.h_labels.size()}));
   PrepareModel(model, InitializeParameters(model, options.seed), capacity,
                true);
   Batch batch;
@@ -246,17 +273,19 @@ RunTimes RunOnce(const Options& options, const Dataset& data,
 
   TrainingRandom random{std::mt19937(options.seed), std::mt19937(43),
                         std::mt19937(44)};
-  std::vector<int> h_order(data.h_labels.size());
+  std::vector<int> h_order(data.train.h_labels.size());
   std::iota(h_order.begin(), h_order.end(), 0);
+
   RunTimes times;
   StepProfile profile{report ? options.profile_steps : 0};
   if (profile.remaining > 0) {
     CreateStepEvents(profile.events);
   }
+
   for (int epoch = 0; epoch < options.epochs; ++epoch) {
     std::shuffle(h_order.begin(), h_order.end(), random.order);
     const auto start = Clock::now();
-    times.updates += TrainEpoch(model, batch, data, h_order, options,
+    times.updates += TrainEpoch(model, batch, data.train, h_order, options,
                                 block_size, random, profile);
     const auto metrics = ReadMetrics(model, batch);
     const double epoch_ms =
@@ -264,22 +293,22 @@ RunTimes RunOnce(const Options& options, const Dataset& data,
     times.training_ms += epoch_ms;
 
     if (report) {
-      std::cout << "epoch=" << epoch + 1 << " lr=" << options.learning_rate
+      const int completed = epoch + 1;
+      const bool test_due =
+          completed % TEST_INTERVAL == 0 || completed == options.epochs;
+      std::cout << "epoch=" << completed << " lr=" << options.learning_rate
                 << " epoch_ms=" << epoch_ms << ' ';
-      PrintEpochScores(model, batch, data, validation, metrics, capacity,
-                       block_size);
+      PrintEpochScores(model, batch, data, metrics, capacity, block_size,
+                       test_due);
       std::cout << std::endl;
     }
   }
 
   if (report) {
     WriteCheckpoint(options.output, DownloadParameters(model));
-    std::cout << "training_ms=" << times.training_ms
-              << " updates=" << times.updates
-              << " step_ms=" << times.training_ms / times.updates
-              << " allocated_gpu_bytes=" << model.gpu_bytes + batch.gpu_bytes
-              << " micro_batch_size=" << capacity << '\n';
+    PrintTrainingSummary(times, model.gpu_bytes + batch.gpu_bytes, capacity);
   }
+
   if (profile.events.upload != nullptr) {
     PrintStepProfile(profile.samples);
     DestroyStepEvents(profile.events);
@@ -326,30 +355,36 @@ int main(int argc, char** argv) {
 
     const Options options = ParseOptions(argc, argv);
     CheckOutputPaths(options);
-    const Dataset data = ReadDataset(options.input);
+
     if (!options.training) {
-      RunEvaluation(options, data);
+      RunEvaluation(options, ReadDataset(options.input));
       return 0;
     }
 
-    Dataset validation;
+    TrainingData data;
+    data.train = ReadDataset(options.input);
     if (!options.validation.empty()) {
-      validation = ReadDataset(options.validation);
+      data.validation = ReadDataset(options.validation);
     }
+    if (!options.test.empty()) {
+      data.test = ReadDataset(options.test);
+    }
+
     std::vector<Experiment> experiments;
     if (!options.experiments.empty()) {
       experiments = ReadExperiments(options.experiments);
     }
 
-    RunOnce(options, data, validation, DEFAULT_BLOCK_SIZE, true);
+    RunOnce(options, data, DEFAULT_BLOCK_SIZE, true);
+
     for (const Experiment& experiment : experiments) {
       for (int repeat = 0; repeat < experiment.warmups; ++repeat) {
-        RunOnce(options, data, validation, experiment.block_size, false);
+        RunOnce(options, data, experiment.block_size, false);
       }
+
       std::vector<RunTimes> samples;
       for (int repeat = 0; repeat < experiment.repeats; ++repeat) {
-        samples.push_back(
-            RunOnce(options, data, validation, experiment.block_size, false));
+        samples.push_back(RunOnce(options, data, experiment.block_size, false));
       }
       PrintStatistics(experiment, samples);
     }

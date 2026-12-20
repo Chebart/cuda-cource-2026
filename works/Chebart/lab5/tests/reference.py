@@ -15,6 +15,7 @@ POOL_AFTER = (0, 1, 4)
 MAGIC = b"lab5-cnn-fp32-v2\x00"
 RECORD_BYTES = 3074
 BATCH = 3
+TEST_INTERVAL = 4
 MEAN = (0.50704209, 0.48662090, 0.44129163)
 STDDEV = (0.26725826, 0.25643578, 0.27614625)
 
@@ -313,29 +314,40 @@ def score(
     return loss, correct.item() / order.numel()
 
 
+def initialize_model(device: str, initial: Path | None) -> Cnn:
+    model = Cnn().to(device=device, memory_format=torch.channels_last)
+    if initial is None:
+        model.initialize()
+        return model
+
+    checkpoint = initial.read_bytes()
+    if not checkpoint.startswith(MAGIC):
+        raise ValueError("Неверный формат начального чекпоинта")
+
+    parameters = np.frombuffer(checkpoint[len(MAGIC) :], dtype="<f4").copy()
+    copy_parameters(model, torch.from_numpy(parameters))
+    return model
+
+
 def train(args: argparse.Namespace) -> None:
     torch.manual_seed(args.seed)
-    torch.backends.cudnn.allow_tf32 = False
-    torch.backends.cuda.matmul.allow_tf32 = False
-    model = Cnn().to(device=args.device, memory_format=torch.channels_last)
-    if args.initial is None:
-        model.initialize()
-    else:
-        checkpoint = args.initial.read_bytes()
-        if not checkpoint.startswith(MAGIC):
-            raise ValueError("Неверный формат начального чекпоинта")
-        parameters = np.frombuffer(checkpoint[len(MAGIC) :], dtype="<f4").copy()
-        copy_parameters(model, torch.from_numpy(parameters))
+    model = initialize_model(device=args.device, initial=args.initial)
 
     training = read_dataset(args.training)
     validation = read_dataset(args.validation)
+    test = read_dataset(args.test)
+
     optimizer = torch.optim.SGD(model.parameters(), lr=args.rate)
     order_rng = torch.Generator().manual_seed(args.seed)
     flip_rng = torch.Generator(device=args.device).manual_seed(43)
     crop_rng = torch.Generator(device=args.device).manual_seed(44)
+
     training_order = torch.arange(training[1].numel())
     validation_order = torch.arange(validation[1].numel())
+    test_order = torch.arange(test[1].numel())
+
     training_seconds = 0.0
+
     for epoch in range(args.epochs):
         order = torch.randperm(training[1].numel(), generator=order_rng)
         start = time.perf_counter()
@@ -351,6 +363,7 @@ def train(args: argparse.Namespace) -> None:
         )
         epoch_seconds = time.perf_counter() - start
         training_seconds += epoch_seconds
+
         loss, accuracy = score(
             model, training, training_order, batch_size=args.batch_size, precision=args.precision
         )
@@ -361,23 +374,30 @@ def train(args: argparse.Namespace) -> None:
             batch_size=args.batch_size,
             precision=args.precision,
         )
-        print(
-            f"epoch={epoch + 1} lr={args.rate:.6g} epoch_ms={epoch_seconds * 1000:.3f} "
+
+        completed = epoch + 1
+        line = (
+            f"epoch={completed} lr={args.rate:.6g} epoch_ms={epoch_seconds * 1000:.3f} "
             f"train_loss={loss:.6g} train_top1={accuracy:.6g} "
-            f"validation_loss={val_loss:.6g} validation_top1={val_accuracy:.6g}",
-            flush=True,
+            f"validation_loss={val_loss:.6g} validation_top1={val_accuracy:.6g}"
         )
 
-    torch.save(model.state_dict(), args.output)
-    model.load_state_dict(torch.load(args.output, map_location=args.device, weights_only=True))
-    test = read_dataset(args.test)
-    test_order = torch.arange(test[1].numel())
-    loss, accuracy = score(
-        model, test, test_order, batch_size=args.batch_size, precision=args.precision
-    )
-    print(
-        f"training_ms={training_seconds * 1000:.3f} test_loss={loss:.6g} test_top1={accuracy:.6g}"
-    )
+        final_epoch = completed == args.epochs
+        if final_epoch:
+            torch.save(model.state_dict(), args.output)
+            model.load_state_dict(
+                torch.load(args.output, map_location=args.device, weights_only=True)
+            )
+
+        if completed % TEST_INTERVAL == 0 or final_epoch:
+            test_loss, test_accuracy = score(
+                model, test, test_order, batch_size=args.batch_size, precision=args.precision
+            )
+            line += f" test_loss={test_loss:.6g} test_top1={test_accuracy:.6g}"
+
+        print(line, flush=True)
+
+    print(f"training_ms={training_seconds * 1000:.3f}")
 
 
 def main() -> None:
@@ -398,12 +418,15 @@ def main() -> None:
     training.add_argument("--seed", type=int, default=42)
     parser.add_argument("--threads", type=int, default=2)
     args = parser.parse_args()
+
     torch.set_num_threads(args.threads)
     torch.backends.cudnn.allow_tf32 = False
     torch.backends.cuda.matmul.allow_tf32 = False
+
     if args.command == "train":
         train(args)
         return
+
     with args.dump.open("rb") as stream:
         check_preprocessing(stream)
         check_model(stream)

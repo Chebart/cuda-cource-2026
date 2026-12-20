@@ -36,6 +36,7 @@ def evaluate_pair(binary: Path, folder: Path) -> int:
     train_log = run(
         binary, ["--mode", "train", "--input", str(train_path), "--output", str(checkpoint)]
     )
+    assert "test_loss=" not in train_log and "test_top1=" not in train_log
     print(train_log.splitlines()[-1])
     before = checkpoint.read_bytes()
     assert before.startswith(CHECKPOINT_MAGIC)
@@ -81,6 +82,24 @@ def check_quality(folder: Path, errors: int) -> bool:
         f"errors={errors} maximum_errors={maximum_errors:g}"
     )
     return errors <= maximum_errors
+
+
+def check_test_schedule(binary: Path, folder: Path) -> None:
+    train = str(folder / "train.bin")
+    test = str(folder / "test.bin")
+    output = str(folder / "schedule.ckpt")
+    args = ["--mode", "train", "--input", train, "--test", test, "--epochs", "5"]
+    log = run(binary, args + ["--output", output])
+
+    # Четвёртая эпоха проверяет интервал, пятая — завершение между замерами.
+    epochs = [line for line in log.splitlines() if line.startswith("epoch=")]
+    assert len(epochs) == 5
+    for epoch, line in enumerate(epochs, start=1):
+        expected = epoch in (4, 5)
+        assert ("test_loss=" in line) == expected
+        assert ("test_top1=" in line) == expected
+
+    run(binary, ["--input", train, "--test", test, "--output", output], expected=2)
 
 
 def check_batch_average(binary: Path, source: Path, folder: Path) -> None:
@@ -175,6 +194,9 @@ def check_aliases(binary: Path, folder: Path, record: bytes) -> None:
     input_path.write_bytes(record)
     checkpoint = folder / "model.ckpt"
     checkpoint.write_bytes(b"checkpoint preserved")
+    args = ["--mode", "train", "--input", str(input_path), "--test", str(checkpoint)]
+    run(binary, args + ["--output", str(checkpoint)], expected=1)
+
     for mode in MODES:
         run(
             binary,
@@ -230,6 +252,7 @@ def main() -> None:
 
     assert "CIFAR-100 binary" in run(binary, ["--help"])
     run(binary, [], expected=2)
+    check_test_schedule(binary=binary, folder=synthetic / "color")
     check_batch_average(
         binary=binary, source=synthetic / "color" / "train.bin", folder=synthetic / "batch-average"
     )

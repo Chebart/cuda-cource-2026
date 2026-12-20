@@ -76,6 +76,8 @@ void ParseTrainingOption(Options& options, std::string_view key,
     options.profile_steps = ParseUint(value, 1, 100000);
   } else if (key == "--validation") {
     options.validation = value;
+  } else if (key == "--test") {
+    options.test = value;
   } else if (key == "--experiments") {
     options.experiments = value;
   } else {
@@ -129,7 +131,10 @@ void PrintHelp() {
          "per line.\n"
          "Both: --batch-size N (128), --micro-batch-size N (32), max 128.\n"
          "Train: --epochs N (20), --learning-rate RATE (0.1), --seed N (42),\n"
-         "       --validation FILE, --experiments FILE (block_size warmups "
+         "       --validation FILE, --test FILE (every "
+      << TEST_INTERVAL
+      << " epochs and at the end),\n"
+         "       --experiments FILE (block_size warmups "
          "repeats), --profile-steps N.\n"
          "Eval: --errors FILE writes zero-based error indices.\n";
 }
@@ -176,6 +181,9 @@ void CheckOutputPaths(const Options& options) {
   if (options.training) {
     if (!options.validation.empty()) {
       RequireDistinct(options.output, options.validation);
+    }
+    if (!options.test.empty()) {
+      RequireDistinct(options.output, options.test);
     }
     if (!options.experiments.empty()) {
       RequireDistinct(options.output, options.experiments);
